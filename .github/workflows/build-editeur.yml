@@ -1,18 +1,60 @@
-name: Build editeur
+name: Build TurboWarp local
 on: workflow_dispatch
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Récupération du code de l'éditeur
+        uses: actions/checkout@v4
+      - name: Récupération de la galerie d'extensions
+        uses: actions/checkout@v4
+        with:
+          repository: TurboWarp/extensions
+          path: ext-src
+      - name: Récupération du packager
+        uses: actions/checkout@v4
+        with:
+          repository: TurboWarp/packager
+          path: pkg-src
+      - name: Récupération de l'unpackager
+        uses: actions/checkout@v4
+        with:
+          repository: TurboWarp/unpackager
+          path: unpkg-src
+      - name: Installation de Node.js
+        uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - run: npm ci
-      - run: npm run build
+      - name: Réglage de l'adresse des extensions (serveur local)
+        run: sed -i 's#https://extensions.turbowarp.org/#http://localhost:8000/#g' src/containers/extension-library.jsx
+      - name: Installation de l'éditeur
+        run: npm ci
+      - name: Compilation de l'éditeur
+        run: npm run build
         env:
           NODE_ENV: production
-      - uses: actions/upload-artifact@v4
+      - name: Installation de la galerie d'extensions
+        run: npm ci
+        working-directory: ext-src
+      - name: Compilation de la galerie d'extensions
+        run: npm run build
+        working-directory: ext-src
+      - name: Installation du packager
+        run: npm ci
+        working-directory: pkg-src
+      - name: Compilation du packager
+        run: npm run build-prod
+        working-directory: pkg-src
+      - name: Rassemblement des dossiers
+        run: |
+          mkdir out
+          cp -r build out/editeur
+          cp -r ext-src/build out/extensions
+          cp -r pkg-src/dist out/packager
+          mkdir out/unpackager
+          cp -r unpkg-src/index.html unpkg-src/unpackager.js unpkg-src/turbowarp.svg unpkg-src/dependencies out/unpackager/
+      - name: Envoi du résultat
+        uses: actions/upload-artifact@v4
         with:
-          name: turbowarp-editor
-          path: build
+          name: turbowarp-complet
+          path: out
